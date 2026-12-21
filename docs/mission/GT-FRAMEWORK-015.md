@@ -38,18 +38,19 @@ The candidate implementation is complete locally. No tag, release, or Packagist 
 
 ## Verification performed
 
-Environment: Windows, PHP 8.5.13; PHPUnit 10.5.67 and PHPStan 2.4.0 were invoked from an already installed sibling-package tool directory. The cache package's Composer dependencies were not installed because Packagist was unreachable; local PHPUnit bootstrap therefore used the repository's PSR contract stubs. The real PSR interfaces and dependency solver must still be verified in CI.
+Environment: Windows, PHP 8.5.13; PHPUnit 10.5.67 and PHPStan 2.4.0 were installed from the package's declared development dependencies using Composer `dist`. The installed PSR interfaces were used for this verification; the local fallback stubs remain available for isolated bootstrap tests.
 
-- `composer validate --strict`: passed. Composer printed its normal warning that an untagged root package defaults to version `1.0.0`.
+- `composer validate --strict`: passed.
 - PHP lint (`php scripts/lint.php`): passed for source, tests, examples, benchmarks, and scripts.
 - PHPUnit: **30 tests, 122 assertions, passed**. This included the SQLite PDO driver, real child-process file-lock contention, file-symlink checks, and regressions listed above.
 - PHPStan maximum level: passed with no errors.
 - `composer demo` and `composer demo-lock`: passed.
 - `tests/windows-junction-smoke.ps1`: passed; FileStore rejected a real Windows junction root in an isolated temporary path. The first rerun exposed incorrect PowerShell-to-PHP quoting in the smoke command; only the test invocation was corrected, then the junction rejection passed.
-- Code Audit `scan --changed`: 68 files scanned, **0 findings**.
-- `composer audit --locked`: blocked because there is no local `composer.lock`. `composer install` could not resolve dependencies because `repo.packagist.org:443` was unreachable through the configured local proxy.
+- Code Audit `scan --changed`: **69 files scanned, 0 findings** before the first commit; the report-only follow-up scan also passed with 0 findings.
+- `composer install --prefer-dist`: passed and resolved the declared dependencies. The generated `composer.lock` and `vendor/` are ignored local artifacts.
+- `composer audit --locked`: passed; **no security vulnerability advisories found**.
 - The real MySQL and Redis integration CI job was not run. PDO MySQL and SQLite are installed locally; the Redis PHP extension is absent.
-- GitHub CI was not triggered because the GitHub remote could not be reached.
+- GitHub CI was not triggered because the commits have not been pushed.
 
 ## Benchmark
 
@@ -68,11 +69,11 @@ Command: `php benchmarks/run.php`; Windows PHP 8.5.13; 100,000 operations per si
 
 The accessible GT-FRAMEWORK-014 session records contain mission context but no terminal/tool command records for that execution. I cannot identify or attribute the credential-exposing command from those records, and I did not inspect stored credentials. The effective Git credential helper is GCM (`manager`); GitHub CLI is not installed. The owner confirmed revoking the GCM OAuth authorization.
 
-A GCM browser-login attempt previously returned exit 255. A later authorized browser-login process was started with helper output suppressed and is still awaiting completion; no code or credential was exposed. A credential-free HTTPS probe and `git fetch origin` failed through the configured proxy at `127.0.0.1:443`. A separate read-only GitHub API lookup confirms the repository is empty and `main` does not yet exist. `git-meta --range 373d837^!` checked the initial commit and found zero issues; the prescribed `origin/main..HEAD` range is unavailable until the first push creates that ref. Commit `373d837f3c258ea7d5d478bee7bddb1fc9fa4d79` is local and not pushed. No CI result can be reported yet.
+A GCM browser-login attempt previously returned exit 255. A later authorized browser-login process was started with helper output suppressed and is still awaiting completion; no code or credential was exposed. A credential-free HTTPS probe and sandboxed `git fetch origin` attempts failed through the configured proxy at `127.0.0.1:443`; an elevated read-only fetch succeeded but returned no refs. A separate read-only GitHub API lookup confirms the repository is empty and `main` does not yet exist. `git-meta --range 373d837^!` checked the initial commit and found zero issues; the prescribed `origin/main..HEAD` range is unavailable until the first push creates that ref. Both local commits are not pushed. No CI result can be reported yet.
 
 ## Remaining verification
 
-1. Complete GCM browser login without exposing helper output and restore local HTTPS access to GitHub and Packagist.
+1. Complete GCM browser login without exposing helper output; verify that a subsequent authenticated Git operation completes.
 2. Push the initial authorized-identity commit `373d837f3c258ea7d5d478bee7bddb1fc9fa4d79` to the confirmed empty repository; do not force any ref.
-3. Run `composer update` and `composer audit --locked`, full integration tests with real MySQL and Redis, and the PHP 8.1–8.5 Ubuntu/Windows CI matrix.
+3. Complete the real MySQL/Redis integration coverage where services are available and confirm the PHP 8.1–8.5 Ubuntu/Windows CI matrix.
 4. After pushing, verify the remote SHA, run the final empty-range `git-meta` check, record CI evidence, and update the report.
