@@ -3,14 +3,14 @@
 > **Retomada**
 > - Done and evidenced: annotated `v0.1.0` points to `7d13a0944d9b93f47a4311fe233a2811e1ac703a`; public tag ZIP installed in an isolated Composer consumer.
 > - Validation: 42 PHPUnit tests / 165 assertions, Composer strict and audit, PHPStan maximum, lint, examples, and CI 11/11 passed.
-> - Release workflow: published and active in `ee98afed10eb8f191477bf11a684cc309a4e82c7`; push CI run `50852795753` passed 11/11.
+> - Release workflow: published and active in `ee98afed10eb8f191477bf11a684cc309a4e82c7`; the two report/workflow CI runs passed 11/11.
 > - Next: manually dispatch the workflow for `v0.1.0`, verify the release, finalize and push this report, then release governance.
 
 ## Current status
 
 The stable annotated Git tag exists and is public. The repository had no release workflow, so this mission prepares a manual workflow limited to the existing `v0.1.0` tag. It checks the annotated tag target against the approved release-preparation SHA, builds and inspects the Composer archive, then creates the stable release using the workflow's repository `GITHUB_TOKEN` with `contents: write`. No local Git Credential Manager credential is read by this workflow.
 
-The workflow was parsed locally and published in commit `ee98afed10eb8f191477bf11a684cc309a4e82c7`. It is active on GitHub. The Composer archive command was run against the current checkout: 46 entries, all required runtime files present, and no development/cache paths. CI run [50852795753](https://github.com/gouveatech/cache/actions/runs/50852795753) passed 11/11 jobs on the workflow/report commit. The manual release workflow has not yet been dispatched, so the GitHub Release does not yet exist.
+The workflow was parsed locally and published in commit `ee98afed10eb8f191477bf11a684cc309a4e82c7`. It is active on GitHub. The Composer archive command was run against the current checkout: 46 entries, all required runtime files present, and no development/cache paths. CI run [50852795753](https://github.com/gouveatech/cache/actions/runs/50852795753) passed 11/11 jobs on the workflow commit. CI run [50853567190](https://github.com/gouveatech/cache/actions/runs/50853567190) passed 11/11 jobs on the report commit `e70e757a6d86127bab0068ff8a0eafda587106df`. The manual release workflow has not yet been dispatched, so the GitHub Release does not yet exist.
 
 Packagist registration was not attempted, as required by this mission. The package was not found on Packagist during the earlier availability check. Public ZIP homologation below therefore used the GitHub tag archive as a Composer `package` repository, not as a Packagist installation.
 
@@ -45,6 +45,7 @@ Results:
 - Code Audit scan: zero findings. `git-meta` over the release-preparation range: zero findings.
 - CI run [50844312132](https://github.com/gouveatech/cache/actions/runs/50844312132): 11/11 jobs passed for PHP 8.1–8.5 on Ubuntu and Windows, including real MySQL 8.4 and Redis 7.4 integration.
 - CI run [50852795753](https://github.com/gouveatech/cache/actions/runs/50852795753): 11/11 jobs passed on commit `ee98afed10eb8f191477bf11a684cc309a4e82c7`.
+- CI run [50853567190](https://github.com/gouveatech/cache/actions/runs/50853567190): 11/11 jobs passed on commit `e70e757a6d86127bab0068ff8a0eafda587106df`.
 - The ten independently identified defects and their regressions are detailed in [GT-FRAMEWORK-015-AUDIT.md](GT-FRAMEWORK-015-AUDIT.md); the release candidate remains at the approved functional SHA.
 
 ## Security limits
