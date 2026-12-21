@@ -18,9 +18,13 @@ try {
     }
 
     $env:GT_CACHE_TEST_JUNCTION = $junction
-    & php -r 'require \"tests/bootstrap.php\"; try { new \GouveaTech\Cache\Store\FileStore((string) getenv(\"GT_CACHE_TEST_JUNCTION\")); } catch (\GouveaTech\Cache\Exception\CacheException) { exit(0); } exit(1);'
-    if ($LASTEXITCODE -ne 0) {
+    $probePath = Join-Path $PSScriptRoot 'Support/windows-junction-probe.php'
+    & php $probePath
+    if ($LASTEXITCODE -eq 1) {
         throw 'The file store accepted a junction as its storage root.'
+    }
+    if ($LASTEXITCODE -ne 0) {
+        throw "The junction probe failed with exit code $LASTEXITCODE."
     }
     Write-Output 'Windows junction root rejected.'
 }
