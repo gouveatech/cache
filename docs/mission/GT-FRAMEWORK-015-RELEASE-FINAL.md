@@ -3,14 +3,18 @@
 > **Retomada**
 > - Done and evidenced: annotated `v0.1.0` points to `7d13a0944d9b93f47a4311fe233a2811e1ac703a`; public tag ZIP installed in an isolated Composer consumer.
 > - Validation: 42 PHPUnit tests / 165 assertions, Composer strict and audit, PHPStan maximum, lint, examples, and CI 11/11 passed.
-> - Pending: GitHub Release creation and report push await renewed Git Credential Manager authentication; Packagist registration was not attempted.
-> - Next: create and verify the GitHub Release, finalize this report, push it, verify final CI, and release governance.
+> - Release workflow: `.github/workflows/release.yml` is prepared for a manual `v0.1.0` dispatch using Actions `GITHUB_TOKEN`; the tag and Composer archive checks are included.
+> - Next: publish the workflow, run its manual dispatch, verify the release, push the final report, verify CI, and release governance.
 
 ## Current status
 
-The stable annotated Git tag exists and is public. The GitHub Release has not yet been created because the configured Git Credential Manager did not provide a credential without interactive authentication. The owner is renewing that authentication. No credential or authentication code was read into this report.
+The stable annotated Git tag exists and is public. The repository had no release workflow, so this mission prepares a manual workflow limited to the existing `v0.1.0` tag. It checks the annotated tag target against the approved release-preparation SHA, builds and inspects the Composer archive, then creates the stable release using the workflow's repository `GITHUB_TOKEN` with `contents: write`. No local Git Credential Manager credential is read by this workflow.
+
+The workflow has been parsed locally, and the Composer archive command was run against the current checkout: 46 entries, all required runtime files present, and no development/cache paths. The workflow has not yet been pushed or dispatched, so the GitHub Release is not yet created.
 
 Packagist registration was not attempted, as required by this mission. The package was not found on Packagist during the earlier availability check. Public ZIP homologation below therefore used the GitHub tag archive as a Composer `package` repository, not as a Packagist installation.
+
+The official catalog at `C:/xampp/htdocs/gouveatech/docs/inventario/CATALOGO-APLICATIVOS-GOUVEATECH.md` was checked and does not currently list `gouveatech/cache`. This mission asks to confirm the inventory status; no separate catalog edit is included here.
 
 ## Candidate and tag
 
@@ -48,10 +52,9 @@ The approved audit documents these legitimate limits: the HMAC codec authenticat
 
 ## Remaining release steps
 
-After the owner completes Git Credential Manager browser authentication:
-
-1. Create the stable GitHub Release for the existing `v0.1.0` tag and verify its public URL and target SHA.
-2. Replace this pending-status section with the verified release URL and timestamp.
-3. Run Code Audit `scan --changed`, commit this report with the authorized identity, run `git-meta`, and push without force.
-4. Verify final CI, a clean synchronized checkout, and release the governance reservation.
+1. Publish the workflow and report using the normal Git push. If local push is denied, record the exact Git or sandbox failure and stop without attempting an authentication workaround.
+2. Manually dispatch the published workflow on `main` with `v0.1.0`; it must verify the existing annotated tag and distribution before creating the release.
+3. Verify the public GitHub Release URL, stable status, and tag target SHA. Update this report with the workflow run and release result.
+4. Run Code Audit `scan --changed`, commit the final report with the authorized identity, run `git-meta`, and push without force.
+5. Verify final CI and a clean synchronized checkout, then release the governance reservation.
 
