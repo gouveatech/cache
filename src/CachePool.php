@@ -122,7 +122,9 @@ final class CachePool implements CacheItemPoolInterface
     public function deleteItem(string $key): bool
     {
         $this->assertKey($key);
-        $this->storeCall(fn (): null => $this->store->delete($this->itemStorageKey($key)));
+        $this->storeCall(function () use ($key): void {
+            $this->store->delete($this->itemStorageKey($key));
+        });
         unset($this->deferred[$key]);
 
         return true;

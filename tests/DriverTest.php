@@ -151,7 +151,7 @@ final class DriverTest extends TestCase
                 return;
             }
             try {
-                $backend->tryAcquire(hash('sha256', $name), 'owner', 1_000, 2_000);
+                $backend->tryAcquire($name, 'owner', 1_000, 2_000);
                 self::fail('File lock must reject a symlinked guard path.');
             } catch (LockException $exception) {
                 self::assertSame('File lock guard cannot be a symbolic link.', $exception->getMessage());

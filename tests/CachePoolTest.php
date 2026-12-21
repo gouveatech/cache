@@ -67,6 +67,14 @@ final class CachePoolTest extends TestCase
         self::assertFalse($pool->hasItem('pending'));
     }
 
+    public function testDeleteItemRemovesStoredEntry(): void
+    {
+        $pool = $this->pool();
+        self::assertTrue($pool->save($pool->getItem('delete-me')->set('value')));
+        self::assertTrue($pool->deleteItem('delete-me'));
+        self::assertFalse($pool->hasItem('delete-me'));
+    }
+
     public function testNamespacesAndTagsInvalidateOnlyMatchingEntries(): void
     {
         $store = new ArrayStore();
