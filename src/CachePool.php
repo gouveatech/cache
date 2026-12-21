@@ -43,7 +43,7 @@ final class CachePool implements CacheItemPoolInterface
     {
         $this->assertKey($key);
         if (isset($this->deferred[$key])) {
-            return $this->deferred[$key];
+            return $this->deferredItem($key, $this->deferred[$key]);
         }
         $storageKey = $this->itemStorageKey($key);
         $now = $this->clock->now()->getTimestamp();
@@ -215,6 +215,22 @@ final class CachePool implements CacheItemPoolInterface
         return true;
     }
 
+    /**
+     * Pending deferred writes are persisted when the pool is released, as PSR-6 pools are expected to do. A failure
+     * here cannot be reported to a caller, so callers that need the outcome must call commit() themselves.
+     */
+    public function __destruct()
+    {
+        if ($this->deferred === []) {
+            return;
+        }
+        try {
+            $this->commit();
+        } catch (Throwable) {
+            // Destructors cannot report failures; explicit commit() is the observable path.
+        }
+    }
+
     public function invalidateTag(string $tag): void
     {
         $this->assertTag($tag);
@@ -234,6 +250,17 @@ final class CachePool implements CacheItemPoolInterface
     public function storeCapabilities(): DriverCapabilities
     {
         return $this->store->capabilities();
+    }
+
+    /** A pending deferred write is visible as a hit until it expires; the returned item is a detached snapshot. */
+    private function deferredItem(string $key, CacheItem $deferred): CacheItem
+    {
+        $expiresAt = $deferred->expirationTimestamp();
+        if ($expiresAt !== null && $expiresAt <= $this->clock->now()->getTimestamp()) {
+            return $this->newItem($key, false, null, null, []);
+        }
+
+        return $this->newItem($key, true, $deferred->storedValue(), $expiresAt, $deferred->tags());
     }
 
     /** @param list<string> $tags */

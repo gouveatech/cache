@@ -94,6 +94,23 @@ final class LockTest extends TestCase
         self::assertFalse($backend->held);
     }
 
+    public function testSubSecondClockPositionDoesNotShortenTheLease(): void
+    {
+        $backend = new ArrayLockBackend();
+        $holderClock = new FrozenClock(new DateTimeImmutable('2030-01-01T00:00:00.900Z'));
+        $holder = new LockManager($backend, $holderClock, new SequenceOwnerIdGenerator());
+        $lease = $holder->tryAcquire('precise', 1);
+        self::assertNotNull($lease);
+        self::assertSame(1_893_456_001_900, $lease->expiresAtMilliseconds());
+
+        $contenderClock = new FrozenClock(new DateTimeImmutable('2030-01-01T00:00:01.000Z'));
+        $contender = new LockManager($backend, $contenderClock, new SequenceOwnerIdGenerator());
+        self::assertNull($contender->tryAcquire('precise', 1), 'The full requested second must be honoured.');
+
+        $contenderClock->advanceSeconds(1);
+        self::assertNotNull($contender->tryAcquire('precise', 1));
+    }
+
     public function testLockCapabilitiesDistinguishProcessLocalArrayBackend(): void
     {
         $capabilities = (new ArrayLockBackend())->capabilities();

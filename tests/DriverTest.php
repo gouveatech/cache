@@ -231,6 +231,84 @@ final class DriverTest extends TestCase
         }
     }
 
+    public function testPdoLockRenewalSucceedsWhenTheStoredExpiryDoesNotChange(): void
+    {
+        $clock = new FrozenClock(new DateTimeImmutable('2030-01-01T00:00:00Z'));
+        $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $backend = new \GouveaTech\Cache\Lock\PdoLockBackend($pdo);
+        $locks = new LockManager($backend, $clock);
+        $lease = $locks->tryAcquire('same-expiry', 30);
+        self::assertNotNull($lease);
+        self::assertTrue($lease->renew(30), 'Renewing within the same instant keeps ownership.');
+        self::assertFalse($backend->renew('same-expiry', 'someone-else', 0, 99_999_999_999_999));
+        self::assertFalse($backend->release('same-expiry', 'someone-else'));
+        self::assertTrue($lease->release());
+    }
+
+    public function testPdoStoreFailsLoudlyWhenTheConnectionDoesNotThrow(): void
+    {
+        $pdo = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_SILENT]);
+        $store = new PdoStore($pdo);
+        $pdo->exec('DROP TABLE gtc_cache_entries');
+        $pdo->exec('CREATE TABLE gtc_cache_entries (cache_key TEXT PRIMARY KEY, payload TEXT NOT NULL CHECK (length(payload) < 0), expires_at INTEGER)');
+        $pool = new CachePool($store, new SafeValueCodec());
+        $this->expectException(CacheException::class);
+        $pool->save($pool->getItem('lost')->set('value'));
+    }
+
+    public function testRedisStoreTreatsAnOversizedForeignEntryAsAMiss(): void
+    {
+        $client = new class () {
+            /** @var array<string, string> */
+            public array $data = [];
+
+            public function get(string $key): string|false
+            {
+                return $this->data[$key] ?? false;
+            }
+
+            /** @var list<int> */
+            public array $ttls = [];
+
+            /** @param array<string, int>|null $options */
+            public function set(string $key, string $value, ?array $options = null): bool
+            {
+                $this->data[$key] = $value;
+                if (isset($options['ex'])) {
+                    $this->ttls[] = $options['ex'];
+                }
+
+                return true;
+            }
+
+            public function del(string $key): int
+            {
+                unset($this->data[$key]);
+
+                return 1;
+            }
+
+            public function incr(string $key): int
+            {
+                return 1;
+            }
+
+            /** @param list<string> $arguments */
+            public function eval(string $script, array $arguments = [], int $keys = 0): int
+            {
+                return 0;
+            }
+        };
+        $store = new \GouveaTech\Cache\Store\RedisStore($client, 'audit:', 256);
+        $client->data['audit:entry:' . hash('sha256', 'foreign')] = str_repeat('x', 1_000);
+        self::assertNull($store->fetch('foreign', 0));
+        $store->put('foreign', 'fresh', null, 0);
+        self::assertSame('fresh', $store->fetch('foreign', 0));
+
+        $store->put('forever', 'kept', PHP_INT_MAX, 0);
+        self::assertSame([3_153_600_000], $client->ttls, 'An effectively unbounded TTL must stay within what Redis accepts.');
+    }
+
     private function temporaryDirectory(): string
     {
         $path = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'gt-cache-test-' . bin2hex(random_bytes(8));

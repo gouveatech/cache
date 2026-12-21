@@ -53,7 +53,7 @@ final class PdoStore implements CacheStoreInterface
     {
         try {
             $statement = $this->prepare('SELECT payload, expires_at FROM ' . $this->entriesTable . ' WHERE cache_key = :key');
-            $statement->execute(['key' => $key]);
+            $this->run($statement, ['key' => $key]);
             $row = $statement->fetch(PDO::FETCH_ASSOC);
             if (!is_array($row)) {
                 return null;
@@ -69,7 +69,7 @@ final class PdoStore implements CacheStoreInterface
                 }
                 if ($expiresAt <= $now) {
                     $delete = $this->prepare('DELETE FROM ' . $this->entriesTable . ' WHERE cache_key = :key AND expires_at <= :now');
-                    $delete->execute(['key' => $key, 'now' => $now]);
+                    $this->run($delete, ['key' => $key, 'now' => $now]);
 
                     return null;
                 }
@@ -100,7 +100,7 @@ final class PdoStore implements CacheStoreInterface
                 . 'ON DUPLICATE KEY UPDATE payload = VALUES(payload), expires_at = VALUES(expires_at)';
         }
         try {
-            $this->prepare($sql)->execute(['key' => $key, 'payload' => $value, 'expires' => $expiresAt]);
+            $this->run($this->prepare($sql), ['key' => $key, 'payload' => $value, 'expires' => $expiresAt]);
         } catch (Throwable $exception) {
             throw new CacheException('PDO cache write failed.', 0, $exception);
         }
@@ -109,7 +109,7 @@ final class PdoStore implements CacheStoreInterface
     public function delete(string $key): void
     {
         try {
-            $this->prepare('DELETE FROM ' . $this->entriesTable . ' WHERE cache_key = :key')->execute(['key' => $key]);
+            $this->run($this->prepare('DELETE FROM ' . $this->entriesTable . ' WHERE cache_key = :key'), ['key' => $key]);
         } catch (Throwable $exception) {
             throw new CacheException('PDO cache delete failed.', 0, $exception);
         }
@@ -118,8 +118,8 @@ final class PdoStore implements CacheStoreInterface
     public function deleteIfValue(string $key, string $expected): bool
     {
         try {
-            $statement = $this->prepare('DELETE FROM ' . $this->entriesTable . ' WHERE cache_key = :key AND payload = :payload');
-            $statement->execute(['key' => $key, 'payload' => $expected]);
+            $statement = $this->prepare('DELETE FROM ' . $this->entriesTable . ' WHERE cache_key = :key AND ' . $this->payloadEquals());
+            $this->run($statement, ['key' => $key, 'payload' => $expected]);
 
             return $statement->rowCount() > 0;
         } catch (Throwable $exception) {
@@ -131,7 +131,7 @@ final class PdoStore implements CacheStoreInterface
     {
         try {
             $statement = $this->prepare('SELECT version FROM ' . $this->versionsTable . ' WHERE version_key = :key');
-            $statement->execute(['key' => $key]);
+            $this->run($statement, ['key' => $key]);
             $value = $statement->fetchColumn();
             if ($value === false) {
                 return 0;
@@ -160,7 +160,7 @@ final class PdoStore implements CacheStoreInterface
                 . 'ON DUPLICATE KEY UPDATE version = version + 1';
         }
         try {
-            $this->prepare($sql)->execute(['key' => $key]);
+            $this->run($this->prepare($sql), ['key' => $key]);
 
             return $this->version($key);
         } catch (Throwable $exception) {
@@ -206,10 +206,27 @@ final class PdoStore implements CacheStoreInterface
     private function deleteIfStoredPayload(string $key, string $payload): void
     {
         try {
-            $this->prepare('DELETE FROM ' . $this->entriesTable . ' WHERE cache_key = :key AND payload = :payload')
-                ->execute(['key' => $key, 'payload' => $payload]);
+            $this->run(
+                $this->prepare('DELETE FROM ' . $this->entriesTable . ' WHERE cache_key = :key AND ' . $this->payloadEquals()),
+                ['key' => $key, 'payload' => $payload],
+            );
         } catch (Throwable) {
             // A malformed entry is treated as a miss even if cleanup is unavailable.
+        }
+    }
+
+    /** MySQL compares text with a case-insensitive, padded collation by default; payload identity must be byte-exact. */
+    private function payloadEquals(): string
+    {
+        return $this->driver === 'mysql' ? 'CAST(payload AS BINARY) = CAST(:payload AS BINARY)' : 'payload = :payload';
+    }
+
+    /** @param array<string, mixed> $parameters */
+    private function run(PDOStatement $statement, array $parameters): void
+    {
+        // A connection configured with PDO::ERRMODE_SILENT reports failure only through the return value.
+        if ($statement->execute($parameters) === false) {
+            throw new CacheException('PDO cache statement failed.');
         }
     }
 

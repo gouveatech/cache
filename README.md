@@ -35,9 +35,9 @@ $version = $cache->get('catalog.version');
 | PDO | `new PdoStore($pdo)` | SQLite coordinates processes using the same file; MySQL can coordinate hosts |
 | Redis | `new RedisStore($redis, 'app:cache:')` | Shared Redis service; requires a compatible PhpRedis client |
 
-PDO accepts SQLite and MySQL and creates two prefixed tables by default. Set `initializeSchema: false` and call `createSchema()` through an approved deployment procedure when runtime DDL is not appropriate. Values are bound parameters; table prefixes are validated identifiers. PostgreSQL is not supported by this candidate.
+PDO accepts SQLite and MySQL and creates two prefixed tables by default. Use a connection that is not inside an application transaction for cache and lock writes: an open transaction keeps them invisible to other processes until it commits. Set `initializeSchema: false` and call `createSchema()` through an approved deployment procedure when runtime DDL is not appropriate. Values are bound parameters; table prefixes are validated identifiers. PostgreSQL is not supported by this candidate.
 
-Redis requires a client object implementing the PhpRedis `get`, `set`, `del`, `incr`, and `eval` methods. The package does not connect to or configure Redis implicitly. It never flushes a database or server. Use a unique prefix per application and environment.
+Redis requires a client object implementing the PhpRedis `get`, `set`, `del`, `incr`, and `eval` methods. The package does not connect to or configure Redis implicitly. It never flushes a database or server. Use a unique prefix per application and environment. Version counters have no expiry: run Redis with a `noeviction` or `volatile-*` policy (never `allkeys-*`) so a counter is not evicted while entries that depend on it can still be read.
 
 All drivers expose immutable `DriverCapabilities`. Lock backends expose `LockCapabilities`; use these flags instead of assuming a local driver coordinates across hosts. Stores default to a 2 MiB limit for the complete cache envelope, which leaves room for the default 1 MiB encoded value plus its metadata. Entry payload limits are configurable. Persistent store capacity and retention should also be bounded by the deployment's filesystem, database, or Redis quota.
 
@@ -45,7 +45,7 @@ The file store uses 256 lock shards for entries and 256 for version metadata. Op
 
 ## Values and trust boundary
 
-`SafeValueCodec` encodes scalar values, binary strings, and bounded acyclic arrays without hydrating PHP objects. It rejects values outside its configured depth, entry, and byte limits. Its format is not encrypted or authenticated; the storage location must be protected from writers that can forge entries.
+`SafeValueCodec` encodes scalar values, binary strings, and bounded acyclic arrays without hydrating PHP objects. It rejects values outside its configured depth, entry, and byte limits. Its format is not encrypted or authenticated; the storage location must be protected from writers that can forge entries. A deferred item is returned by `getItem()` and `hasItem()` as a hit until it expires, and pending deferred items are committed when a pool is released; call `commit()` when the outcome matters.
 
 PSR-6 and PSR-16 require lossless round trips for serializable PHP objects as well as scalar and array values. For trusted application cache storage, configure `AuthenticatedPhpCodec` with an application-held key of at least 32 bytes. It verifies an HMAC before allowing PHP object deserialization. Every process that reads the same entries must use the same key. This authenticates stored bytes but does not encrypt them. Do not use it when an attacker can write entries or learn the key.
 
@@ -95,7 +95,7 @@ if ($lease !== null) {
 
 Acquisition, renewal, and release compare the owner token atomically in PDO and Redis. File locks use `flock` guards and atomic lease-file replacement between processes on a local filesystem. `ArrayLockBackend` is process local. A lease can expire while its holder is paused or partitioned; the old holder may continue running after another process acquires the lease. The lock does not provide fencing tokens and cannot by itself make external side effects exactly once. Use transaction-level checks, idempotency, or a fencing sequence when stale work could mutate shared state.
 
-Lease timestamps use the injected clock in whole seconds. Distributed hosts need sufficiently synchronized clocks. Redis expiration itself is server-managed after the client supplies the remaining TTL.
+Lease timestamps use the injected clock at millisecond precision, so a lease lasts the number of seconds requested. Distributed hosts need sufficiently synchronized clocks. Redis expiration itself is server-managed after the client supplies the remaining TTL.
 
 For a positive `waitSeconds`, retries stop at the deadline and a late successful acquisition is released before returning. A zero timeout performs one immediate backend attempt. PHP cannot interrupt an in-flight synchronous backend call, so PDO lock wait settings, Redis client timeouts, and local filesystem behavior still determine the maximum duration of a blocked call.
 

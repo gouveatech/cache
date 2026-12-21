@@ -33,6 +33,8 @@ final class RedisDriverTest extends TestCase
         $pool = new CachePool($store, new SafeValueCodec(), $clock);
         self::assertTrue($pool->save($pool->getItem('redis')->set('live')->expiresAfter(2)));
         self::assertSame('live', $pool->getItem('redis')->get());
+        self::assertTrue($pool->save($pool->getItem('forever')->set('unbounded')->expiresAfter(PHP_INT_MAX)));
+        self::assertSame('unbounded', $pool->getItem('forever')->get(), 'Redis must accept an effectively unbounded TTL.');
         $pool->invalidateTag('one');
         self::assertFalse($pool->hasItem('missing'));
 

@@ -50,6 +50,31 @@ final class CodecTest extends TestCase
         }
     }
 
+    public function testSafeCodecHonoursItsConfiguredNestingDepth(): void
+    {
+        $codec = new SafeValueCodec();
+        $value = 'leaf';
+        for ($level = 0; $level < 64; ++$level) {
+            $value = [$value];
+        }
+        self::assertSame($value, $codec->decode($codec->encode($value)));
+
+        $tooDeep = [$value];
+        $this->expectException(CodecException::class);
+        $codec->encode($tooDeep);
+    }
+
+    public function testAuthenticatedCodecRefusesValuesItCouldNeverReadBack(): void
+    {
+        $codec = new AuthenticatedPhpCodec(str_repeat('k', 32), 1_048_576, 4);
+        $within = [[[['x']]]];
+        self::assertSame($within, $codec->decode($codec->encode($within)));
+        self::assertFalse($codec->decode($codec->encode(false)));
+
+        $this->expectException(CodecException::class);
+        $codec->encode([[[[['x']]]]]);
+    }
+
     public function testAuthenticatedCodecChecksMacBeforeDeserialization(): void
     {
         $codec = new AuthenticatedPhpCodec(str_repeat('secret', 8));

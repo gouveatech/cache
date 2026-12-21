@@ -14,22 +14,35 @@ final class CacheItem implements TaggableCacheItemInterface
     /** @var array<string, true> */
     private array $tags = [];
 
+    /** @var array<string, true> Tags and expiry stored with a hit; they describe the old value only. */
+    private array $inheritedTags = [];
+
+    private ?int $inheritedExpiresAt;
+
+    private bool $expiryExplicit = false;
+
+    private bool $valueReplaced = false;
+
     private bool $valueSet;
+
+    private ?int $expiresAt;
 
     /** @param list<string> $tags */
     public function __construct(
         private readonly string $key,
         private readonly bool $hit,
         private mixed $value,
-        private ?int $expiresAt,
+        ?int $expiresAt,
         array $tags,
         private readonly object $poolIdentity,
         private readonly ClockInterface $clock,
     ) {
         $this->valueSet = $hit;
+        $this->inheritedExpiresAt = $expiresAt;
+        $this->expiresAt = $expiresAt;
         foreach ($tags as $tag) {
             $this->assertTag($tag);
-            $this->tags[$tag] = true;
+            $this->inheritedTags[$tag] = true;
         }
     }
 
@@ -52,6 +65,8 @@ final class CacheItem implements TaggableCacheItemInterface
     {
         $this->value = $value;
         $this->valueSet = true;
+        // A replacement value is a new entry: the expiry and tags of the value it replaces are not carried over.
+        $this->valueReplaced = true;
 
         return $this;
     }
@@ -59,12 +74,14 @@ final class CacheItem implements TaggableCacheItemInterface
     public function expiresAt(?DateTimeInterface $expiration): static
     {
         $this->expiresAt = $expiration?->getTimestamp();
+        $this->expiryExplicit = true;
 
         return $this;
     }
 
     public function expiresAfter(DateInterval|int|null $time): static
     {
+        $this->expiryExplicit = true;
         if ($time === null) {
             $this->expiresAt = null;
 
@@ -120,13 +137,23 @@ final class CacheItem implements TaggableCacheItemInterface
     /** @internal */
     public function expirationTimestamp(): ?int
     {
-        return $this->expiresAt;
+        if ($this->expiryExplicit) {
+            return $this->expiresAt;
+        }
+
+        return $this->valueReplaced ? null : $this->inheritedExpiresAt;
     }
 
     /** @return list<string> */
     public function tags(): array
     {
-        return array_keys($this->tags);
+        return array_keys($this->effectiveTags());
+    }
+
+    /** @return array<string, true> */
+    private function effectiveTags(): array
+    {
+        return $this->valueReplaced ? $this->tags : $this->tags + $this->inheritedTags;
     }
 
     private function assertTag(string $tag): void
@@ -134,7 +161,8 @@ final class CacheItem implements TaggableCacheItemInterface
         if (strlen($tag) > 128 || preg_match('/\A[A-Za-z_][A-Za-z0-9_.:-]*\z/D', $tag) !== 1) {
             throw new InvalidCacheKeyException('Cache tag is invalid.');
         }
-        if (count($this->tags) >= 64 && !isset($this->tags[$tag])) {
+        $current = $this->effectiveTags();
+        if (count($current) >= 64 && !isset($current[$tag])) {
             throw new InvalidCacheKeyException('Cache item exceeds the tag limit.');
         }
     }

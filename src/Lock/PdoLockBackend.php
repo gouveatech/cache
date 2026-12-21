@@ -8,6 +8,7 @@ use GouveaTech\Cache\Contract\LockBackendInterface;
 use GouveaTech\Cache\Exception\LockException;
 use GouveaTech\Cache\LockCapabilities;
 use PDO;
+use PDOStatement;
 use Throwable;
 
 final class PdoLockBackend implements LockBackendInterface
@@ -53,14 +54,12 @@ final class PdoLockBackend implements LockBackendInterface
                 $sql = 'INSERT INTO ' . $this->table . ' (lock_key, owner, expires_at) VALUES (:key, :owner, :expires) '
                     . 'ON CONFLICT(lock_key) DO UPDATE SET owner = excluded.owner, expires_at = excluded.expires_at '
                     . 'WHERE ' . $this->table . '.expires_at <= :now';
-                $statement = $this->pdo->prepare($sql);
-                $statement->execute(['key' => $name, 'owner' => $owner, 'expires' => $expiresAtMilliseconds, 'now' => $nowMilliseconds]);
+                $this->run($sql, ['key' => $name, 'owner' => $owner, 'expires' => $expiresAtMilliseconds, 'now' => $nowMilliseconds]);
             } else {
                 $sql = 'INSERT INTO ' . $this->table . ' (lock_key, owner, expires_at) VALUES (?, ?, ?) '
                     . 'ON DUPLICATE KEY UPDATE owner = IF(expires_at <= ?, VALUES(owner), owner), '
                     . 'expires_at = IF(expires_at <= ?, VALUES(expires_at), expires_at)';
-                $statement = $this->pdo->prepare($sql);
-                $statement->execute([$name, $owner, $expiresAtMilliseconds, $nowMilliseconds, $nowMilliseconds]);
+                $this->run($sql, [$name, $owner, $expiresAtMilliseconds, $nowMilliseconds, $nowMilliseconds]);
             }
             $current = $this->current($name);
 
@@ -73,10 +72,18 @@ final class PdoLockBackend implements LockBackendInterface
     public function renew(string $name, string $owner, int $nowMilliseconds, int $expiresAtMilliseconds): bool
     {
         try {
-            $statement = $this->pdo->prepare('UPDATE ' . $this->table . ' SET expires_at = :expires WHERE lock_key = :key AND owner = :owner AND expires_at > :now');
-            $statement->execute(['expires' => $expiresAtMilliseconds, 'key' => $name, 'owner' => $owner, 'now' => $nowMilliseconds]);
+            $statement = $this->run(
+                'UPDATE ' . $this->table . ' SET expires_at = :expires WHERE lock_key = :key AND ' . $this->ownerEquals() . ' AND expires_at > :now',
+                ['expires' => $expiresAtMilliseconds, 'key' => $name, 'owner' => $owner, 'now' => $nowMilliseconds],
+            );
+            if ($statement->rowCount() > 0) {
+                return true;
+            }
+            // MySQL reports changed rows, not matched rows: renewing to the expiry already stored changes nothing
+            // even though the caller still owns the lease. The row is trusted only if owner and expiry both match.
+            $current = $this->current($name);
 
-            return $statement->rowCount() > 0;
+            return $current !== null && $current['owner'] === $owner && $current['expiresAt'] === $expiresAtMilliseconds;
         } catch (Throwable $exception) {
             throw new LockException('PDO lock renewal failed.', 0, $exception);
         }
@@ -85,8 +92,10 @@ final class PdoLockBackend implements LockBackendInterface
     public function release(string $name, string $owner): bool
     {
         try {
-            $statement = $this->pdo->prepare('DELETE FROM ' . $this->table . ' WHERE lock_key = :key AND owner = :owner');
-            $statement->execute(['key' => $name, 'owner' => $owner]);
+            $statement = $this->run(
+                'DELETE FROM ' . $this->table . ' WHERE lock_key = :key AND ' . $this->ownerEquals(),
+                ['key' => $name, 'owner' => $owner],
+            );
 
             return $statement->rowCount() > 0;
         } catch (Throwable $exception) {
@@ -94,11 +103,28 @@ final class PdoLockBackend implements LockBackendInterface
         }
     }
 
+    /** MySQL compares text with a case-insensitive, padded collation by default; owner identity must be byte-exact. */
+    private function ownerEquals(): string
+    {
+        return $this->driver === 'mysql' ? 'CAST(owner AS BINARY) = CAST(:owner AS BINARY)' : 'owner = :owner';
+    }
+
+    /** @param array<int|string, mixed> $parameters */
+    private function run(string $sql, array $parameters): PDOStatement
+    {
+        $statement = $this->pdo->prepare($sql);
+        // A connection configured with PDO::ERRMODE_SILENT reports failure only through return values.
+        if (!$statement instanceof PDOStatement || $statement->execute($parameters) === false) {
+            throw new LockException('PDO lock statement failed.');
+        }
+
+        return $statement;
+    }
+
     /** @return array{owner: string, expiresAt: int}|null */
     private function current(string $name): ?array
     {
-        $statement = $this->pdo->prepare('SELECT owner, expires_at FROM ' . $this->table . ' WHERE lock_key = :key');
-        $statement->execute(['key' => $name]);
+        $statement = $this->run('SELECT owner, expires_at FROM ' . $this->table . ' WHERE lock_key = :key', ['key' => $name]);
         $row = $statement->fetch(PDO::FETCH_ASSOC);
         if (!is_array($row) || !is_string($row['owner'] ?? null) || !is_numeric($row['expires_at'] ?? null)) {
             return null;

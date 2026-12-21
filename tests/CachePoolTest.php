@@ -53,7 +53,7 @@ final class CachePoolTest extends TestCase
         $item = $pool->getItem('later')->set('deferred');
         self::assertTrue($pool->saveDeferred($item));
         self::assertSame('deferred', $pool->getItem('later')->get());
-        self::assertFalse($pool->getItem('later')->isHit());
+        self::assertTrue($pool->getItem('later')->isHit());
         self::assertTrue($pool->commit());
         self::assertSame('deferred', $pool->getItem('later')->get());
     }
@@ -121,11 +121,14 @@ final class CachePoolTest extends TestCase
 
     public function testPsr16MultipleSaveDoesNotCommitUnrelatedPsr6DeferredItems(): void
     {
-        $pool = $this->pool();
+        $store = new ArrayStore();
+        $clock = new FrozenClock(new DateTimeImmutable('2030-01-01T00:00:00Z'));
+        $pool = new CachePool($store, new SafeValueCodec(), $clock);
+        $observer = new CachePool($store, new SafeValueCodec(), $clock);
         self::assertTrue($pool->saveDeferred($pool->getItem('unrelated')->set('pending')));
         $cache = new Psr16Cache($pool);
         self::assertTrue($cache->setMultiple(['immediate' => 'saved']));
-        self::assertFalse($pool->getItem('unrelated')->isHit());
+        self::assertFalse($observer->hasItem('unrelated'), 'A PSR-16 write must not persist unrelated deferred items.');
         self::assertTrue($pool->saveDeferred($pool->getItem('unrelated')->set('replacement')));
         self::assertSame('replacement', $pool->getItem('unrelated')->get());
         self::assertTrue($pool->commit());
@@ -254,6 +257,98 @@ final class CachePoolTest extends TestCase
         $value = (object) ['name' => 'sample', 'values' => [1, false]];
         $pool->save($pool->getItem('object')->set($value));
         self::assertEquals($value, $pool->getItem('object')->get());
+    }
+
+    public function testDeferredItemIsAHitUntilItExpiresAndTheReturnedItemIsDetached(): void
+    {
+        $clock = new FrozenClock(new DateTimeImmutable('2030-01-01T00:00:00Z'));
+        $pool = $this->pool($clock);
+        self::assertTrue($pool->saveDeferred($pool->getItem('queued')->set('first')->expiresAfter(5)));
+        self::assertTrue($pool->hasItem('queued'));
+        $snapshot = $pool->getItem('queued');
+        self::assertTrue($snapshot->isHit());
+        self::assertSame('first', $snapshot->get());
+
+        $snapshot->set('unsaved');
+        self::assertSame('first', $pool->getItem('queued')->get(), 'Changing a returned snapshot must not alter the queued write.');
+
+        $clock->advanceSeconds(5);
+        self::assertFalse($pool->hasItem('queued'));
+        $missing = $pool->getItem('queued');
+        self::assertFalse($missing->isHit());
+        self::assertNull($missing->get());
+    }
+
+    public function testDeferredItemsAreCommittedWhenThePoolIsReleased(): void
+    {
+        $store = new ArrayStore();
+        $clock = new FrozenClock(new DateTimeImmutable('2030-01-01T00:00:00Z'));
+        $pool = new CachePool($store, new SafeValueCodec(), $clock);
+        self::assertTrue($pool->saveDeferred($pool->getItem('released')->set('kept')));
+        unset($pool);
+
+        $next = new CachePool($store, new SafeValueCodec(), $clock);
+        self::assertTrue($next->getItem('released')->isHit());
+        self::assertSame('kept', $next->getItem('released')->get());
+    }
+
+    public function testReplacingAValueDoesNotInheritTheTagsOrExpiryOfTheOldValue(): void
+    {
+        $clock = new FrozenClock(new DateTimeImmutable('2030-01-01T00:00:00Z'));
+        $pool = $this->pool($clock);
+        $first = $pool->getItem('profile');
+        if (!$first instanceof TaggableCacheItemInterface) {
+            self::fail('Cache pool item does not expose tag support.');
+        }
+        $first->set('old')->expiresAfter(10)->tag('users');
+        self::assertTrue($pool->save($first));
+
+        $replacement = $pool->getItem('profile');
+        $replacement->set('new');
+        self::assertTrue($pool->save($replacement));
+        $clock->advanceSeconds(60);
+        $pool->invalidateTag('users');
+        self::assertSame('new', $pool->getItem('profile')->get(), 'A replacement keeps neither the old expiry nor the old tags.');
+
+        $explicit = $pool->getItem('profile');
+        if (!$explicit instanceof TaggableCacheItemInterface) {
+            self::fail('Cache pool item does not expose tag support.');
+        }
+        $explicit->tag('reports')->set('tagged')->expiresAfter(30);
+        self::assertTrue($pool->save($explicit));
+        $pool->invalidateTag('reports');
+        self::assertFalse($pool->hasItem('profile'), 'Tags and expiry applied explicitly to the replacement are honoured.');
+    }
+
+    public function testResavingAnUnchangedHitKeepsItsMetadata(): void
+    {
+        $clock = new FrozenClock(new DateTimeImmutable('2030-01-01T00:00:00Z'));
+        $pool = $this->pool($clock);
+        $item = $pool->getItem('stable');
+        if (!$item instanceof TaggableCacheItemInterface) {
+            self::fail('Cache pool item does not expose tag support.');
+        }
+        $item->set('value')->expiresAfter(10)->tag('keep');
+        self::assertTrue($pool->save($item));
+        $hit = $pool->getItem('stable');
+        self::assertTrue($pool->save($hit));
+        $pool->invalidateTag('keep');
+        self::assertFalse($pool->hasItem('stable'));
+    }
+
+    public function testPsr16SetDoesNotKeepTagsFromAnEarlierPsr6Write(): void
+    {
+        $pool = $this->pool();
+        $item = $pool->getItem('shared');
+        if (!$item instanceof TaggableCacheItemInterface) {
+            self::fail('Cache pool item does not expose tag support.');
+        }
+        $item->set('tagged')->tag('group');
+        self::assertTrue($pool->save($item));
+        $cache = new Psr16Cache($pool);
+        self::assertTrue($cache->set('shared', 'plain'));
+        $pool->invalidateTag('group');
+        self::assertSame('plain', $cache->get('shared'));
     }
 
     private function pool(?FrozenClock $clock = null): CachePool

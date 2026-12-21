@@ -7,6 +7,7 @@ namespace GouveaTech\Cache\Lock;
 use GouveaTech\Cache\Contract\ClockInterface;
 use GouveaTech\Cache\Contract\LockBackendInterface;
 use GouveaTech\Cache\Exception\LockException;
+use GouveaTech\Cache\Support\ClockMilliseconds;
 use Throwable;
 
 final class LockLease
@@ -28,11 +29,7 @@ final class LockLease
         if ($this->released || $leaseSeconds < 1 || $leaseSeconds > $this->maxLeaseSeconds) {
             return false;
         }
-        $seconds = $this->clock->now()->getTimestamp();
-        if ($seconds > intdiv(PHP_INT_MAX, 1_000) || $seconds < intdiv(PHP_INT_MIN, 1_000)) {
-            throw new LockException('Lock clock value is out of range.');
-        }
-        $now = $seconds * 1_000;
+        $now = ClockMilliseconds::now($this->clock);
         $duration = $leaseSeconds * 1_000;
         if ($now > PHP_INT_MAX - $duration) {
             throw new LockException('Lock lease expiry is out of range.');

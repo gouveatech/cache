@@ -9,6 +9,7 @@ use GouveaTech\Cache\Contract\ClockInterface;
 use GouveaTech\Cache\Contract\LockBackendInterface;
 use GouveaTech\Cache\Exception\LockException;
 use GouveaTech\Cache\LockCapabilities;
+use GouveaTech\Cache\Support\ClockMilliseconds;
 use Throwable;
 
 final class LockManager
@@ -98,11 +99,6 @@ final class LockManager
 
     private function nowMilliseconds(): int
     {
-        $seconds = $this->clock->now()->getTimestamp();
-        if ($seconds > intdiv(PHP_INT_MAX, 1_000) || $seconds < intdiv(PHP_INT_MIN, 1_000)) {
-            throw new LockException('Lock clock value is out of range.');
-        }
-
-        return $seconds * 1_000;
+        return ClockMilliseconds::now($this->clock);
     }
 }

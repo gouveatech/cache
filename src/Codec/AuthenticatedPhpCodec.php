@@ -32,6 +32,7 @@ final class AuthenticatedPhpCodec implements ValueCodecInterface
         if (strlen($serialized) > $this->maxBytes) {
             throw new CodecException('Encoded cache value exceeds the configured size limit.');
         }
+        $this->assertReadable($serialized);
 
         try {
             return json_encode([
@@ -41,6 +42,20 @@ final class AuthenticatedPhpCodec implements ValueCodecInterface
             ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
         } catch (Throwable $exception) {
             throw new CodecException('Value envelope could not be encoded.', 0, $exception);
+        }
+    }
+
+    /** A value that decode() would reject for nesting depth must not be stored as an unreadable entry. */
+    private function assertReadable(string $serialized): void
+    {
+        try {
+            // Classes are not instantiated here: only structure and depth are checked.
+            $probe = @unserialize($serialized, ['allowed_classes' => false, 'max_depth' => $this->maxDepth]);
+        } catch (Throwable $exception) {
+            throw new CodecException('Value exceeds the configured nesting depth.', 0, $exception);
+        }
+        if ($probe === false && $serialized !== 'b:0;') {
+            throw new CodecException('Value exceeds the configured nesting depth.');
         }
     }
 

@@ -8,7 +8,7 @@ Security reports for the current supported release line are accepted through Git
 
 - Protect cache directories, database accounts, Redis ACLs, and prefixes from untrusted writers.
 - `SafeValueCodec` never hydrates objects, but does not authenticate or encrypt cache entries.
-- `AuthenticatedPhpCodec` checks HMAC before `unserialize()` and requires an application-held secret. It is not encryption. Do not share the key with untrusted workers.
+- `AuthenticatedPhpCodec` checks HMAC before `unserialize()` and requires an application-held secret. It is not encryption. Do not share the key with untrusted workers. The MAC covers the serialized value only: it is not bound to the cache key, namespace, tenant, expiry, or tags, so a writer to the storage can replay a genuine entry under another key or tenant. Treat the storage as a trusted boundary even with this codec.
 - The package does not log values, keys, serialized payloads, connection strings, or credential material.
 - Cache entries and version metadata use fixed internal hashes; user keys are not interpolated into SQL or Redis scripts.
 

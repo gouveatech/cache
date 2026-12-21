@@ -30,7 +30,7 @@ final class SafeValueCodec implements ValueCodecInterface
             $document = json_encode(
                 ['format' => 1, 'value' => $this->normalise($value, 0, $activeReferences)],
                 JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES,
-                max(1, $this->maxDepth + 8),
+                $this->jsonDepth(),
             );
         } catch (Throwable $exception) {
             throw new CodecException('Value cannot be encoded by the safe codec.', 0, $exception);
@@ -50,7 +50,7 @@ final class SafeValueCodec implements ValueCodecInterface
         }
 
         try {
-            $document = json_decode($payload, true, max(1, $this->maxDepth + 8), JSON_THROW_ON_ERROR);
+            $document = json_decode($payload, true, $this->jsonDepth(), JSON_THROW_ON_ERROR);
         } catch (Throwable $exception) {
             throw new CodecException('Encoded cache value is invalid.', 0, $exception);
         }
@@ -60,6 +60,13 @@ final class SafeValueCodec implements ValueCodecInterface
         }
 
         return $this->denormalise($document['value'], 0);
+    }
+
+    /** Each array level is encoded as an object, a list and an entry tuple, so JSON nesting is three per value level. */
+    /** @return int<1, max> */
+    private function jsonDepth(): int
+    {
+        return max(1, ($this->maxDepth * 3) + 8);
     }
 
     /**

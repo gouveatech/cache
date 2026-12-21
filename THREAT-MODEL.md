@@ -29,7 +29,9 @@
 
 - A namespace does not authorize access; application middleware must establish trusted tenant context.
 - `SafeValueCodec` is not a MAC and does not protect against an attacker able to forge storage bytes.
-- HMAC authentication does not encrypt data and does not protect a key compromised at runtime.
+- HMAC authentication does not encrypt data and does not protect a key compromised at runtime. It also does not bind a value to its cache key, namespace, tenant, expiry, or tags, so entries written by a party with storage access can be replayed across keys or tenants.
+- Version counters (namespace and tag invalidation) must survive for as long as entries they invalidate can be read. A Redis `allkeys-*` eviction policy can drop a counter; use `noeviction` or `volatile-*`.
+- Lock names are global to a backend. Callers that serve several tenants must include the trusted tenant identifier in the lock name or use a separate backend per tenant.
 - File path checks cannot prevent a hostile process with write access to the same directory from racing filesystem operations. Use an owned private root and validated local filesystem.
 - Leases can expire during pauses and partitions; this package has no fencing sequence. Old work must be made idempotent or checked transactionally by the consumer.
 - Database, Redis, and disk total capacity is deployment-managed; per-entry limits do not replace service quotas and retention monitoring.

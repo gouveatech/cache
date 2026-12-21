@@ -12,6 +12,9 @@ use Throwable;
 /** PhpRedis adapter. The extension and client are optional and supplied by the application. */
 final class RedisStore implements CacheStoreInterface
 {
+    /** Redis rejects an expiry that overflows its millisecond clock, so "practically forever" is capped at 100 years. */
+    private const MAX_TTL_SECONDS = 3_153_600_000;
+
     public function __construct(
         private readonly object $client,
         private readonly string $prefix = 'gouveatech:cache:',
@@ -43,7 +46,8 @@ final class RedisStore implements CacheStoreInterface
             return null;
         }
         if (!is_string($value) || strlen($value) > $this->maxValueBytes) {
-            throw new CacheException('Redis returned an invalid cache value.');
+            // An entry this store could not have written is a miss, as in the other drivers; the next put replaces it.
+            return null;
         }
 
         return $value;
@@ -62,7 +66,7 @@ final class RedisStore implements CacheStoreInterface
 
                     return;
                 }
-                $result = $this->callClient('set', $this->entryKey($key), $value, ['ex' => $ttl]);
+                $result = $this->callClient('set', $this->entryKey($key), $value, ['ex' => min($ttl, self::MAX_TTL_SECONDS)]);
             } else {
                 $result = $this->callClient('set', $this->entryKey($key), $value);
             }
