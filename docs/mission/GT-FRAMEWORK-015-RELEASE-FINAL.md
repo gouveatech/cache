@@ -3,7 +3,7 @@
 > **Retomada**
 > - Done and evidenced: annotated `v0.1.0` points to `7d13a0944d9b93f47a4311fe233a2811e1ac703a`; public tag ZIP installed in an isolated Composer consumer.
 > - Validation: 42 PHPUnit tests / 165 assertions, Composer strict and audit, PHPStan maximum, lint, examples, and CI 11/11 passed.
-> - Release workflow: published and active in `ee98afed10eb8f191477bf11a684cc309a4e82c7`; all three workflow/report CI runs passed 11/11.
+> - Release workflow: published and active in `ee98afed10eb8f191477bf11a684cc309a4e82c7`; all four workflow/report CI runs passed 11/11.
 > - Next: manually dispatch the workflow for `v0.1.0`, verify the release, finalize and push this report, then release governance.
 
 ## Current status
@@ -47,6 +47,7 @@ Results:
 - CI run [50852795753](https://github.com/gouveatech/cache/actions/runs/50852795753): 11/11 jobs passed on commit `ee98afed10eb8f191477bf11a684cc309a4e82c7`.
 - CI run [50853567190](https://github.com/gouveatech/cache/actions/runs/50853567190): 11/11 jobs passed on commit `e70e757a6d86127bab0068ff8a0eafda587106df`.
 - CI run [50854112139](https://github.com/gouveatech/cache/actions/runs/50854112139): 11/11 jobs passed on commit `2e180deb0153675ed085e77c9b99d0b5beac3843`.
+- CI run [50854741454](https://github.com/gouveatech/cache/actions/runs/50854741454): 11/11 jobs passed on commit `5635be13bcf37444f0d9d09fca6cb73418e5b66e`.
 - The ten independently identified defects and their regressions are detailed in [GT-FRAMEWORK-015-AUDIT.md](GT-FRAMEWORK-015-AUDIT.md); the release candidate remains at the approved functional SHA.
 
 ## Security limits
