@@ -1,13 +1,13 @@
 # GT-FRAMEWORK-015 — Cache and Locks
 
 > Retomada
-> Feito e provado: local candidate committed as `373d837f3c258ea7d5d478bee7bddb1fc9fa4d79`; regression suite, lint, PHPStan, Composer metadata, examples, junction smoke, Code Audit, and benchmarks passed; initial `git-meta` found zero issues.
+> Feito e provado: functional SHA `6a8ae2746fe229b7806335d1608ff52731131e8b` is pushed; CI run `50713861645` passed 11/11 jobs, including PHP 8.1–8.5 Ubuntu/Windows and MySQL/Redis.
 > Decisões: tenant IDs come from trusted caller context; safe codec avoids object hydration; HMAC codec is not encryption; array and file scopes are explicit.
-> Bloqueio/próximo passo: CI run `50713208773` passed Ubuntu and MySQL/Redis, but Windows exposed `php -r` quoting in the junction smoke; a file-based probe now passes locally, pending push and CI rerun.
+> Próximo passo: commit and push this final report update; no stable release or Packagist publication is authorized in this mission.
 
 ## Status
 
-The candidate is implemented locally. No tag, release, or Packagist publication was created. The compatibility and guard-test corrections are pushed; public `main` currently matches `8172b5d9b9f7efdced071df0c8bc65b57ede9f42`. CI run `50713208773` passed all Ubuntu jobs and real MySQL/Redis integration, but all Windows jobs failed in the junction smoke due to inline PHP quoting. A file-based probe now passes locally; this last correction is not yet pushed, so the mission remains open pending a green Windows rerun.
+**Verdict: CANDIDATE PRONTO PARA AUDITORIA.** No tag, stable release, or Packagist publication was created. Public `main` contains functional correction SHA `6a8ae2746fe229b7806335d1608ff52731131e8b`. CI run `50713861645` is green across all 11 jobs, including PHP 8.1–8.5 on Ubuntu and Windows plus real MySQL/Redis integration.
 
 ## Architecture and contracts
 
@@ -54,7 +54,7 @@ Environment: Windows, PHP 8.5.13; PHPUnit 10.5.67 and PHPStan 2.4.0 were install
 - `composer install --prefer-dist`: passed and resolved the declared dependencies. The generated `composer.lock` and `vendor/` are ignored local artifacts.
 - `composer audit --locked`: passed; **no security vulnerability advisories found**.
 - The real MySQL and Redis integration CI job was not run. PDO MySQL and SQLite are installed locally; the Redis PHP extension is absent.
-- GitHub CI run [`50712192622`](https://github.com/gouveatech/cache/actions/runs/50712192622) failed before the PHP compatibility and symlink-test corrections. Run [`50713208773`](https://github.com/gouveatech/cache/actions/runs/50713208773) passed all five Ubuntu PHP versions and real MySQL/Redis integration; all five Windows jobs failed only at the junction smoke's PowerShell/PHP inline quoting. The file-based probe passes locally; the final Windows CI rerun is pending.
+- GitHub CI run [`50712192622`](https://github.com/gouveatech/cache/actions/runs/50712192622) exposed the PHP 8.1 syntax and guard-test errors. Run [`50713208773`](https://github.com/gouveatech/cache/actions/runs/50713208773) passed Ubuntu and MySQL/Redis but exposed inline PowerShell/PHP quoting on Windows. Final run [`50713861645`](https://github.com/gouveatech/cache/actions/runs/50713861645) passed **11/11 jobs** for the published candidate SHA `6a8ae2746fe229b7806335d1608ff52731131e8b`.
 
 ## Benchmark
 
@@ -73,10 +73,9 @@ Command: `php benchmarks/run.php`; Windows PHP 8.5.13; 100,000 operations per si
 
 The accessible GT-FRAMEWORK-014 session records contain mission context but no terminal/tool command records for that execution. I cannot identify or attribute the credential-exposing command from those records, and I did not inspect stored credentials. The effective Git credential helper is GCM (`manager`); GitHub CLI is not installed. The owner confirmed revoking the GCM OAuth authorization.
 
-A GCM browser-login attempt previously returned exit 255. A later authorized browser-login process was started with helper output suppressed and remains active; no code or credential was exposed. Non-forced pushes through the configured HTTPS Git credential helper succeeded through SHA `8172b5d9b9f7efdced071df0c8bc65b57ede9f42`. The browser-login process completion itself is unverified. Accessible GT-FRAMEWORK-014 session records contain mission text but no terminal/tool command records, so the command that exposed the credential cannot be identified or attributed. `git-meta` found zero findings for each committed SHA checked. The final junction-probe correction remains local pending push and CI.
+A GCM browser-login attempt previously returned exit 255. A later authorized browser-login process ran with helper output suppressed, remained pending, and was then canceled; no code or credential was exposed. Non-forced pushes through the configured HTTPS Git credential helper succeeded through SHA `6a8ae2746fe229b7806335d1608ff52731131e8b`, confirming that the configured helper could authenticate the Git operations. Accessible GT-FRAMEWORK-014 session records contain mission text but no terminal/tool command records, so the command that exposed the credential cannot be identified or attributed. `git-meta` found zero findings for each committed SHA checked.
 
 ## Remaining verification
 
-1. Commit and push the file-based Windows junction probe correction; do not force any ref.
-2. Confirm green PHP 8.1–8.5 Ubuntu/Windows CI and successful MySQL/Redis integration jobs.
-3. Verify the remote SHA, run final `git-meta`, and record the correction SHA and CI evidence in this report.
+1. Commit and push this final report update; do not force any ref.
+2. Verify final remote SHA and `git-meta`, then release the governance reservation.
