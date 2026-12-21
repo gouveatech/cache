@@ -1,13 +1,13 @@
 # GT-FRAMEWORK-015 — Cache and Locks
 
 > Retomada
-> Feito e provado: local implementation, regression suite, lint, PHPStan, Composer metadata, examples, junction smoke, Code Audit, and benchmarks.
+> Feito e provado: local candidate committed as `373d837f3c258ea7d5d478bee7bddb1fc9fa4d79`; regression suite, lint, PHPStan, Composer metadata, examples, junction smoke, Code Audit, and benchmarks passed; initial `git-meta` found zero issues.
 > Decisões: tenant IDs come from trusted caller context; safe codec avoids object hydration; HMAC codec is not encryption; array and file scopes are explicit.
-> Bloqueio/próximo passo: the public GitHub repository is empty and has no `main` ref yet; finish GCM browser login, initial push, locked audit, and CI when HTTPS connectivity permits.
+> Bloqueio/próximo passo: the public GitHub repository is empty and has no `main` ref yet; finish GCM browser login, push, locked audit, and CI when HTTPS connectivity permits.
 
 ## Status
 
-The candidate implementation is complete locally. No tag, release, or Packagist publication was created. A read-only GitHub repository lookup confirmed that `gouveatech/cache` exists, is public and empty, and has no `main` branch ref yet. The working branch is an unborn local `main`; its initial commit is pending. The mission cannot receive the expected final verdict yet because the GCM browser login and Git push have not completed, no CI ran, and the locked Composer audit could not be performed.
+The candidate implementation is complete locally. No tag, release, or Packagist publication was created. A read-only GitHub repository lookup confirmed that `gouveatech/cache` exists, is public and empty, and has no `main` branch ref yet. The working branch is `main`; initial local commit `373d837f3c258ea7d5d478bee7bddb1fc9fa4d79` is not pushed. The mission cannot receive the expected final verdict yet because GCM browser login and Git push have not completed, no CI ran, and the locked Composer audit could not be performed.
 
 ## Architecture and contracts
 
@@ -68,11 +68,11 @@ Command: `php benchmarks/run.php`; Windows PHP 8.5.13; 100,000 operations per si
 
 The accessible GT-FRAMEWORK-014 session records contain mission context but no terminal/tool command records for that execution. I cannot identify or attribute the credential-exposing command from those records, and I did not inspect stored credentials. The effective Git credential helper is GCM (`manager`); GitHub CLI is not installed. The owner confirmed revoking the GCM OAuth authorization.
 
-A GCM browser-login attempt previously returned exit 255. A later authorized browser-login process was started with helper output suppressed and is still awaiting completion; no code or credential was exposed. A credential-free HTTPS probe and `git fetch origin` failed through the configured proxy at `127.0.0.1:443`. A separate read-only GitHub API lookup confirms the repository is empty and `main` does not yet exist. No `git-meta` range check, commit, push, or CI result can be reported yet.
+A GCM browser-login attempt previously returned exit 255. A later authorized browser-login process was started with helper output suppressed and is still awaiting completion; no code or credential was exposed. A credential-free HTTPS probe and `git fetch origin` failed through the configured proxy at `127.0.0.1:443`. A separate read-only GitHub API lookup confirms the repository is empty and `main` does not yet exist. `git-meta --range 373d837^!` checked the initial commit and found zero issues; the prescribed `origin/main..HEAD` range is unavailable until the first push creates that ref. Commit `373d837f3c258ea7d5d478bee7bddb1fc9fa4d79` is local and not pushed. No CI result can be reported yet.
 
 ## Remaining verification
 
 1. Complete GCM browser login without exposing helper output and restore local HTTPS access to GitHub and Packagist.
-2. Make the initial authorized-identity commit, then push `main` to the confirmed empty repository; do not force any ref.
+2. Push the initial authorized-identity commit `373d837f3c258ea7d5d478bee7bddb1fc9fa4d79` to the confirmed empty repository; do not force any ref.
 3. Run `composer update` and `composer audit --locked`, full integration tests with real MySQL and Redis, and the PHP 8.1–8.5 Ubuntu/Windows CI matrix.
-4. Run `git-meta` for the initial commit (`SHA^!`, because the empty remote has no `origin/main` range yet), record the resulting SHA and CI evidence, then update the report.
+4. After pushing, verify the remote SHA, run the final empty-range `git-meta` check, record CI evidence, and update the report.
