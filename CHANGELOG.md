@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Documentation: the README now states that v0.1.0 is published on Packagist (the obsolete "registration pending" notice is removed), and the tag example imports `CacheNamespace` and narrows the item to `TaggableCacheItemInterface` before `tag()`, as `getItem()` declares the PSR-6 return type. No code change; this ships with the next release.
+
 ## 0.1.0 - 2026-12-21
 
 - First stable release of the PSR-6 and PSR-16 cache pools, cache stores, and lease locks.

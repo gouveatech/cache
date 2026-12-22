@@ -4,7 +4,7 @@ PSR-6 and PSR-16 cache adapters, explicit storage drivers, and atomic lease lock
 
 ## Install
 
-The v0.1.0 source ZIP is available from the [GitHub release](https://github.com/gouveatech/cache/releases/tag/v0.1.0). The package is not currently indexed on Packagist; registration was not performed as part of this mission. After the owner registers it, install the stable package with:
+Version **v0.1.0** is published on [Packagist](https://packagist.org/packages/gouveatech/cache) and as a [GitHub release](https://github.com/gouveatech/cache/releases/tag/v0.1.0). Install it with:
 
 ```sh
 composer require gouveatech/cache:^0.1.0
@@ -70,11 +70,19 @@ The key is configuration, not cache data. Rotate it deliberately: existing authe
 TTL is measured in whole seconds. A null TTL means no requested expiration. Zero and negative TTLs delete or immediately expire the entry. `CacheNamespace::tenant()` encodes the application and tenant identifiers before hashing storage keys:
 
 ```php
+use GouveaTech\Cache\CacheNamespace;
+use GouveaTech\Cache\TaggableCacheItemInterface;
+
 $tenantPool = $pool->withNamespace(CacheNamespace::tenant($trustedTenantId, 'billing'));
-$item = $tenantPool->getItem('invoice-summary')->set($summary)->expiresAfter(60)->tag('invoice');
-$tenantPool->save($item);
+$item = $tenantPool->getItem('invoice-summary');
+if (!$item instanceof TaggableCacheItemInterface) {
+    throw new LogicException('This pool does not return taggable items.');
+}
+$tenantPool->save($item->set($summary)->expiresAfter(60)->tag('invoice'));
 $tenantPool->invalidateTag('invoice');
 ```
+
+`getItem()` declares the PSR-6 `CacheItemInterface` return type, so narrow the item to `TaggableCacheItemInterface` before calling `tag()`; static analysers reject the call otherwise. Items returned by `CachePool` always implement it.
 
 The caller must derive `$trustedTenantId` from authenticated request or work-unit context. A namespace separates keys; it does not authorize tenant access. Tag invalidation is logical and atomic through version counters; removed payloads may remain physically present until expiry or backend cleanup. Version metadata must be retained for as long as entries may remain valid.
 
