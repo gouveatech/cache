@@ -133,3 +133,7 @@ vendor/bin/phpunit --configuration phpunit.integration.xml.dist
 ```
 
 See [architecture](ARCHITECTURE.md), [security](SECURITY.md), and [threat model](THREAT-MODEL.md) for operational boundaries.
+
+## License
+
+Version 0.2.0 is source-available under the MIT License, Commons Clause 1.0 and GouveaTech Commercial Integration and Attribution Addendum 1.0. It permits free use, study, modification, redistribution and integration into commercial software and paid SaaS products with substantial independent functionality, including where the package contributes substantially to product value. Selling or hosting the Software itself, or a substantially equivalent renamed or mechanically modified package, remains restricted. Preserve original notices and identify authorship accurately. The published v0.1.0 release remains under its original terms. This is not an OSI-approved Open Source license. See [LICENSE](LICENSE).

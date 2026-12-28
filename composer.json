@@ -2,7 +2,7 @@
   "name": "gouveatech/cache",
   "description": "PSR-6 and PSR-16 cache stores and atomic locks for the GouveaTech PHP Framework.",
   "type": "library",
-  "license": "MIT",
+  "license": "(MIT AND LicenseRef-GouveaTech-Source-Available-1.0)",
   "keywords": ["cache", "psr-6", "psr-16", "locks", "framework"],
   "homepage": "https://github.com/gouveatech/cache",
   "authors": [
