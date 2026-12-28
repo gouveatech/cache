@@ -4,10 +4,10 @@ PSR-6 and PSR-16 cache adapters, explicit storage drivers, and atomic lease lock
 
 ## Install
 
-Version **v0.1.0** is published on [Packagist](https://packagist.org/packages/gouveatech/cache) and as a [GitHub release](https://github.com/gouveatech/cache/releases/tag/v0.1.0). Install it with:
+The source-available **v0.2.0** release is the current stable version. The earlier **v0.1.0** artifact remains under its original MIT terms. Install the current series with:
 
 ```sh
-composer require gouveatech/cache:^0.1.0
+composer require gouveatech/cache:^0.2.0
 ```
 
 Composer installs the official `psr/cache` and `psr/simple-cache` contracts. No framework bootstrap is required.

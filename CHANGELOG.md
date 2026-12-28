@@ -7,6 +7,7 @@
 ## 0.2.0 - 2026-12-27
 
 - Apply the approved GouveaTech source-available license terms. The published v0.1.0 release remains under its original terms.
+- Update the README Composer constraint and release guidance to select the source-available 0.2.0 series.
 - No PHP API or runtime requirements changed.
 
 ## 0.1.0 - 2026-12-21
